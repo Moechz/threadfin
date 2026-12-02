@@ -3,10 +3,14 @@
 # ===========================================================================
 # Upstream image : fyb3roptik/threadfin:1.2.37 (Docker Hub, used unmodified)
 #                  -> https://github.com/Threadfin/Threadfin
+#                  The tag is the newest image the vendor has published; the
+#                  source tags 1.2.38/1.2.39/1.3.0 have no Docker image yet.
+#                  T1 evidence and the OSV reachability analysis live in
+#                  SECURITY.md.
 #
-# Ports   : host 8066 -> container 34400. The host port is in the
-#           TOS-recommended 8000-19999 range and is not one of the reserved
-#           ports (22/80/443/445/3306/5050/5432/6379/8181/8443).
+# Ports   : host 8066 -> container 34400. The host port is unchanged (the
+#           App Center review does not ask for a port change; RUNBOOK §12 keeps
+#           published ports stable).
 # Volumes : all persistent data lives below
 #           /Volume1/DockerAppData/threadfindocker/. The /Volume* wildcard is
 #           deliberately NOT used: the platform does not expand it.
@@ -15,6 +19,16 @@
 #           non-root user, no privileged mode, no network_mode: host, no
 #           cap_add, explicit TZ, a healthcheck on the only service, and
 #           x-app-meta as the last block.
+# Review fixes in this file:
+#   F3  - `init: true` reaps the ffmpeg/VLC children and `stop_signal: SIGINT`
+#         uses Threadfin's own signal handler (it exits with status 0 in under
+#         a second instead of waiting for the 10 s SIGKILL); stop_grace_period
+#         leaves headroom for an in-flight stream to close.
+#   S11 - `cap_drop: [ALL]`, `no-new-privileges`, read-only root filesystem,
+#         and an entrypoint that applies `umask 077` before exec'ing Threadfin,
+#         so settings/authentication files are created 0600 and directories 0700.
+#   F10 - Docker log rotation caps what is retained; see SECURITY.md/PRIVACY.md
+#         for the residual risk (upstream error text can contain a provider URL).
 # Escaping: docker compose interpolates ${VAR}/$VAR in compose files, so any
 #           '$' meant for the shell is written '$$'.
 #
@@ -29,19 +43,39 @@ services:
     image: fyb3roptik/threadfin:1.2.37
     container_name: threadfindocker
     restart: unless-stopped
+    init: true
+    stop_signal: SIGINT
+    stop_grace_period: 30s
     user: "1000:1000"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "8066:34400"
     environment:
       TZ: "Asia/Shanghai"
     volumes:
       - /Volume1/DockerAppData/threadfindocker/conf:/home/threadfin/conf
+    tmpfs:
+      - /tmp/threadfin:rw,noexec,nosuid,size=64m
+      - /home/threadfin/cache:rw,noexec,nosuid,size=256m
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://$$(hostname):34400/ >/dev/null || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - "umask 077; exec /home/threadfin/bin/threadfin -port=34400 -bind=0.0.0.0 -config=/home/threadfin/conf -debug=0"
 
 # TOS App Center web metadata (must be the last block of the file):
 # web.port is the published host port above, protocol is http.

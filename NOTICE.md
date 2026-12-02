@@ -1,13 +1,13 @@
 # NOTICE — third-party components and attributions
 
-This package (`threadfindocker`, TOS 7 Docker application, version `1.2.37-4`) is an
+This package (`threadfindocker`, TOS 7 Docker application, version `1.2.37-5`) is an
 independent packaging by Moechz of the upstream **Threadfin** project.
 
 ## 1. Upstream application — Threadfin
 
 - Project: <https://github.com/Threadfin/Threadfin>
-- Version: **1.2.37** (released 2025-09-11; the latest upstream release at the time of this
-  package)
+- Version: **1.2.37** (released 2025-09-11; still the newest Docker image on 2026-12-02 —
+  the git tags 1.2.38/1.2.39/1.3.0 have no published image)
 - Licence: **MIT** — <https://github.com/Threadfin/Threadfin/blob/main/LICENSE>
 - Relationship: the upstream application is used **unmodified**, inside the container image.
   No upstream source code is redistributed in this package.
@@ -33,8 +33,9 @@ CDNs at runtime (see `PRIVACY.md` §6).
 ## 4. This packaging
 
 The files authored for this package — `docker-compose.yml`, `config.ini`,
-`threadfindocker.lang`, `threadfindocker.svg`, `webui.bz2`, build scripts and this
-documentation — are released under **MIT** (see `LICENSE`).
+`threadfindocker.lang`, `threadfindocker.svg`, `SECURITY.md`, `test/smoke.sh`, build
+scripts and this documentation — are released under **MIT** (see `LICENSE`). The
+`webui.bz2` bundle that 1.2.37-4 carried was removed in 1.2.37-5 (D20).
 
 ## 5. Trademarks
 

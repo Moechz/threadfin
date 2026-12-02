@@ -1,11 +1,11 @@
 # Privacy Policy — Threadfin for TerraMaster TOS (`threadfindocker`)
 
-**Last updated:** 19 November 2026
+**Last updated:** 2 December 2026 · **Package:** 1.2.37-5
 **Data controller / contact:** Moechz — moechz@163.com
 
 This policy covers the TOS application `threadfindocker` (the “app”) and its packaging. The
-app runs the official `fyb3roptik/threadfin:1.2.37` container image, unmodified, on your own
-NAS.
+app runs the official `fyb3roptik/threadfin:1.2.37` container image (still the newest vendor
+build), unmodified, on your own NAS.
 
 ## 1. Summary
 
@@ -41,7 +41,10 @@ provider credentials — they are kept in the configuration folder on your NAS a
 sent to the developer.
 
 Logs go to the container's stdout/stderr (`docker logs threadfindocker`); the package sets
-no log file path and writes no log file on the NAS.
+no log file path and writes no log file on the NAS. Docker's `json-file` log is rotated at
+10 MiB × 3. Upstream error text can include the failing provider URL, which may contain the
+credentials embedded in your IPTV/EPG URL; the package does not add credentials to the log,
+but redact URLs/usernames/tokens before sharing log output (see §5).
 
 ## 3. Retention period
 
@@ -67,20 +70,44 @@ The developer holds no copy of your data, so deletion is normally completed by r
 folder on your own NAS. The e-mail channel exists for questions and for requests about the
 website or the publishing records.
 
+## 4a. Uninstall and residual data
+
+A Docker package has no uninstall hook. Uninstalling in the App Center removes the
+container; it does **not** delete the data folder unless you choose “delete data”. To remove
+everything yourself:
+
+```bash
+docker compose -p threadfindocker down
+rm -rf /Volume1/DockerAppData/threadfindocker
+```
+
+The container-internal `/tmp/threadfin` and `/home/threadfin/cache` are `tmpfs` mounts and
+disappear with the container; they are not user data. The only persistent user data is the
+folder above.
+
 ## 5. Security measures
 
-- The container runs as **uid 1000**, never root; no `privileged`, no `cap_add`, no host
-  network, no Docker socket, no volumes beyond its own configuration folder.
+- The container runs as **uid 1000**, never root; `cap_drop: [ALL]`,
+  `no-new-privileges:true`, a read-only root filesystem, no `privileged`, no `cap_add`, no
+  host network, no Docker socket, and no volumes beyond its own configuration folder. Only
+  the configuration volume and two small `tmpfs` mounts are writable.
 - Only one port is published (`8066` on the NAS → `34400` in the container).
-- The image tag is **pinned** (`fyb3roptik/threadfin:1.2.37`, the latest upstream release);
-  the package is rebuilt when upstream ships fixes.
-- The configuration folder is owned by the application user and not world-readable.
+- The image tag is **pinned** (`fyb3roptik/threadfin:1.2.37`, the newest published vendor
+  build); the package is rebuilt when the vendor ships fixes. The T1/CVE position, including
+  the three high findings that are present but not reachable in this app, is in
+  `SECURITY.md`.
+- The entrypoint applies `umask 077`: settings, authentication and data files are created
+  `0600` and directories `0700`; the configuration folder is owned by the application user
+  and is not world-readable.
 - The web UI has its own login. The first visit asks you to create the administrator account;
   no default account or password is shipped.
 - The app's built-in self-update cannot replace the installed binary because the container
   user does not own it — updates come from the package, through the App Center.
 - The web UI is served over **plain HTTP on your LAN**. Put it behind a TLS reverse proxy
   before exposing it to the internet.
+- Docker log rotation limits retention; the upstream application can still put a provider
+  URL (with embedded credentials) into an error line. Treat `docker logs` as sensitive and
+  redact before sharing.
 
 ## 6. Third-party sharing and API disclosure
 
